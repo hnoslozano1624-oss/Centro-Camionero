@@ -24,6 +24,7 @@ Permite al equipo de Centro Camionero cargar camiones (datos, ficha técnica y f
 - `wrangler.toml` enlaza la base D1 (`DB`) y el almacenamiento de fotos KV (`FOTOS`) para producción y vista previa. Al existir este archivo, esos enlaces se administran desde aquí y no desde el panel.
 - **Contraseña del panel (desde noviembre de 2026):** se toma del secreto `ADMIN_PASSWORD` creado en Cloudflare (Workers & Pages → centro-camionero → Settings → Variables and Secrets, entorno Production). Ese secreto tiene prioridad sobre la contraseña anterior guardada en D1.
 - Para cambiarla: editar el valor del secreto `ADMIN_PASSWORD` en Cloudflare y hacer una nueva implementación (Deployments → ⋯ → Retry deployment). Un secreto nuevo o editado no se aplica hasta la siguiente implementación.
+- Última implementación forzada para aplicar el secreto: 18 de noviembre de 2026.
 - Respaldo: la contraseña anterior sigue como hash (SHA-256 con sal) en la tabla `config` de D1, junto con la llave que firma las sesiones (migración `migrations/0003_config.sql`). Solo vuelve a usarse si se elimina el secreto `ADMIN_PASSWORD`. Ninguna contraseña se guarda en el repositorio.
 - Producción y vista previa comparten la misma base de datos: lo que se cargue en la vista previa también aparece en la web real.
 
