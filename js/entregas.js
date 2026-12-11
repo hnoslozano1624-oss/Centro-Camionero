@@ -17,6 +17,13 @@
     "Prosperidad en marcha"
   ];
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  // Fotos livianas: Cloudflare entrega cada foto al ancho en que se muestra y en formato moderno (WebP/AVIF)
+  // con /cdn-cgi/image/. Si esa función no está activa, la foto se carga normal (onerror).
+  function foto(src, w) {
+    src = String(src || "");
+    if (!/^\/(api\/fotos|assets)\//.test(src)) return 'src="' + esc(src) + '"';
+    return 'src="/cdn-cgi/image/width=' + w + ',quality=75,fit=scale-down,format=auto' + esc(src) + '" onerror="this.onerror=null;this.src=\'' + esc(src) + '\'"';
+  }
   var titulo = function (x, i) { return x.texto || FRASES[i % FRASES.length]; };
 
   // Visor en grande (uno para toda la página)
@@ -51,10 +58,10 @@
   }
 
   // La tarjeta usa la miniatura liviana (si existe); el visor en grande usa la foto completa.
-  // Las primeras fotos cargan de inmediato; las demás, a medida que se acercan. Aparecen con un fundido suave.
+  // Cargan a medida que el visitante se acerca a la sección, al ancho de la tarjeta. Aparecen con un fundido suave.
   function tarjeta(x, i) {
     return '<button type="button" class="ent-card" data-i="' + i + '" aria-label="Ver en grande: ' + esc(titulo(x, i)) + '">' +
-      '<img src="' + esc(x.mini || x.url) + '" alt="Cliente de Centro Camionero recibiendo su camión" loading="' + (i < 8 ? "eager" : "lazy") + '" decoding="async" onload="this.classList.add(\'ok\')">' +
+      '<img ' + foto(x.mini || x.url, 480) + ' alt="Cliente de Centro Camionero recibiendo su camión" loading="lazy" decoding="async" onload="this.classList.add(\'ok\')">' +
       '<span class="ent-pie"><b>' + esc(titulo(x, i)) + "</b><small>Entregado en Centro Camionero</small></span></button>";
   }
 

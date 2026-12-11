@@ -7,6 +7,13 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var SVG = '<svg viewBox="0 0 200 120" fill="none"><path d="M10 95H160V55H120L100 35H55L40 55H30V95" stroke="#fff" stroke-width="3"/><circle cx="60" cy="98" r="13" stroke="var(--red)" stroke-width="3"/><circle cx="140" cy="98" r="13" stroke="var(--red)" stroke-width="3"/></svg>';
   var CACHE = {};
+  // Fotos livianas: Cloudflare entrega cada foto al ancho en que se muestra y en formato moderno (WebP/AVIF)
+  // con /cdn-cgi/image/. Si esa función no está activa, la foto se carga normal (onerror).
+  function foto(src, w) {
+    src = String(src || "");
+    if (!/^\/(api\/fotos|assets)\//.test(src)) return 'src="' + esc(src) + '"';
+    return 'src="/cdn-cgi/image/width=' + w + ',quality=75,fit=scale-down,format=auto' + esc(src) + '" onerror="this.onerror=null;this.src=\'' + esc(src) + '\'"';
+  }
 
   var css = document.createElement("style");
   css.textContent =
@@ -17,20 +24,23 @@
     ".sin-camiones{text-align:center;color:#fff;font-size:16px;padding:28px 16px;border:1px dashed rgba(255,255,255,.35);border-radius:16px;background:rgba(255,255,255,.06)}" +
     ".card-camion .estado-pill{position:absolute;top:10px;right:10px;background:var(--red);color:#fff;font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;padding:4px 8px;border-radius:99px}" +
     ".card-camion .nfotos{position:absolute;bottom:10px;right:10px;background:rgba(4,16,43,.65);color:#fff;font-family:'IBM Plex Mono',monospace;font-size:10px;padding:3px 7px;border-radius:99px}" +
-    "dialog.cc-det{border:0;padding:0;width:min(920px,calc(100% - 24px));max-height:calc(100% - 24px);border-radius:4px;background:var(--bg-elevated);color:var(--fg);box-shadow:var(--shadow)}" +
+    // Ventana de detalle: la foto se ajusta SIEMPRE dentro de su recuadro (nunca desborda), el fondo es claro y,
+    // si la pantalla es baja, la ventana completa se desplaza en lugar de cortar fotos o botones.
+    "dialog.cc-det{border:0;padding:0;width:min(980px,calc(100% - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;border-radius:8px;background:var(--bg-elevated);color:var(--fg);box-shadow:var(--shadow)}" +
     "dialog.cc-det::backdrop{background:rgba(1,11,61,.7)}" +
-    ".cc-det .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}" +
-    ".cc-det .gal{background:#000;display:grid;grid-template-rows:auto auto;min-width:0}" +
-    ".cc-det .big{aspect-ratio:4/3;display:grid;place-items:center;background:linear-gradient(155deg,var(--navy),var(--navy-deep))}" +
-    ".cc-det .big img{width:100%;height:100%;object-fit:contain}.cc-det .big svg{width:60%}" +
-    ".cc-det .mins{display:flex;gap:6px;padding:6px;overflow-x:auto}" +
-    ".cc-det .mins button{flex:none;width:70px;aspect-ratio:4/3;padding:0;border:2px solid transparent;background:none;cursor:pointer;opacity:.7}" +
+    ".cc-det .wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}" +
+    ".cc-det .gal{background:#fff;display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--border)}" +
+    ".cc-det .big{position:relative;aspect-ratio:4/3;overflow:hidden;background:linear-gradient(155deg,var(--navy),var(--navy-deep))}" +
+    ".cc-det .big img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}" +
+    ".cc-det .big svg{position:absolute;left:50%;top:50%;width:60%;transform:translate(-50%,-50%)}" +
+    ".cc-det .mins{display:flex;gap:8px;padding:10px 12px;overflow-x:auto;background:#F3F4F7;border-top:1px solid var(--border)}" +
+    ".cc-det .mins button{flex:none;width:76px;aspect-ratio:4/3;padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;background:#fff;cursor:pointer;opacity:.75}" +
     ".cc-det .mins button[aria-current=true]{border-color:var(--red);opacity:1}.cc-det .mins img{width:100%;height:100%;object-fit:cover;display:block}" +
-    ".cc-det .txt{padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0;overflow:auto}" +
-    ".cc-det h3{font-size:30px}.cc-det .pr{font-family:'Big Shoulders Display',sans-serif;font-size:32px;color:var(--navy)}" +
+    ".cc-det .txt{padding:28px 28px 26px;display:flex;flex-direction:column;gap:14px;min-width:0}" +
+    ".cc-det h3{font-size:30px;padding-right:34px}.cc-det .pr{font-family:'Big Shoulders Display',sans-serif;font-size:32px;color:var(--navy)}" +
     ".cc-det .desc{color:var(--fg-muted);font-size:14.5px;white-space:pre-line}" +
-    ".cc-det .cerrar{position:absolute;top:8px;right:10px;z-index:2;border:0;background:rgba(4,16,43,.7);color:#fff;width:36px;height:36px;border-radius:50%;font-size:22px;line-height:1;cursor:pointer}" +
-    "@media (max-width:760px){.cc-det .wrap{grid-template-columns:1fr}dialog.cc-det{width:100%;max-width:100%;max-height:100%;height:100%;margin:0;border-radius:0}}";
+    ".cc-det .cerrar{position:sticky;top:10px;z-index:5;display:block;width:38px;height:38px;margin:10px 10px -48px auto;border:0;border-radius:50%;background:rgba(4,16,43,.78);color:#fff;font-size:22px;line-height:1;cursor:pointer}" +
+    "@media (max-width:760px){.cc-det .wrap{grid-template-columns:1fr}.cc-det .gal{border-right:0}dialog.cc-det{width:100%;max-width:100%;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;margin:0;border-radius:0}.cc-det .txt{padding:20px 18px 28px}.cc-det h3{font-size:28px}.cc-det .mins button{width:68px}}";
   document.head.appendChild(css);
 
   function specs(v) {
@@ -60,7 +70,7 @@
     var nombre = v.marca + " " + v.linea;
     var sp = specs(v).slice(0, 5).map(function (s) { return "<span>" + esc(s[0]) + " <b>" + esc(s[1]) + "</b></span>"; }).join("");
     return '<article class="card-camion" data-id="' + v.id + '" tabindex="0" role="button" aria-label="Ver detalle de ' + esc(nombre) + '">' +
-      '<div class="thumb' + (v.fotos[0] ? " con-foto" : "") + '">' + (v.fotos[0] ? '<img src="' + esc(v.fotos[0]) + '" alt="' + esc(nombre + (v.modelo_anio ? " " + v.modelo_anio : "")) + '" loading="lazy">' : SVG) +
+      '<div class="thumb' + (v.fotos[0] ? " con-foto" : "") + '">' + (v.fotos[0] ? '<img ' + foto(v.fotos[0], 480) + ' alt="' + esc(nombre + (v.modelo_anio ? " " + v.modelo_anio : "")) + '" loading="lazy" decoding="async">' : SVG) +
       (v.estado === "reservado" ? '<span class="estado-pill">Reservado</span>' : "") +
       (v.fotos.length > 1 ? '<span class="nfotos">' + v.fotos.length + " fotos</span>" : "") + "</div>" +
       '<div class="body"><div class="name-row"><h3>' + (v.tipo === "usado" ? '<a class="ficha-link" href="' + urlFicha(v) + '">' + esc(nombre + (v.modelo_anio ? " " + v.modelo_anio : "")) + "</a>" : esc(nombre)) + '</h3><span class="price' + (v.precio ? "" : " muted") + '">' + precio(v) + "</span></div>" +
@@ -77,7 +87,7 @@
     var fotos = v.fotos;
     dlg.innerHTML = '<button class="cerrar" aria-label="Cerrar">×</button><div class="wrap"><div class="gal"><div class="big' + (fotos[0] ? " con-foto" : "") + '">' +
       (fotos[0] ? '<img src="' + esc(fotos[0]) + '" alt="">' : SVG) + "</div>" +
-      (fotos.length > 1 ? '<div class="mins">' + fotos.map(function (f, i) { return '<button data-i="' + i + '" aria-current="' + (i === 0) + '"><img src="' + esc(f) + '" alt="Foto ' + (i + 1) + '" loading="lazy"></button>'; }).join("") + "</div>" : "") +
+      (fotos.length > 1 ? '<div class="mins">' + fotos.map(function (f, i) { return '<button data-i="' + i + '" aria-current="' + (i === 0) + '"><img ' + foto(f, 160) + ' alt="Foto ' + (i + 1) + '" loading="lazy"></button>'; }).join("") + "</div>" : "") +
       '</div><div class="txt"><p class="eyebrow">' + (v.tipo === "nuevo" ? "Camión nuevo" : "Camión usado") + (v.estado === "reservado" ? " · Reservado" : "") + "</p>" +
       "<h3>" + esc(v.marca + " " + v.linea) + '</h3><span class="pr">' + precio(v) + "</span>" +
       '<div class="specs">' + specs(v).map(function (s) { return "<span>" + esc(s[0]) + " <b>" + esc(s[1]) + "</b></span>"; }).join("") + "</div>" +

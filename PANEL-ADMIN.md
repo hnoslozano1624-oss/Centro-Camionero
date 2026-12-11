@@ -32,3 +32,4 @@ Permite al equipo de Centro Camionero cargar camiones (datos, ficha técnica y f
 
 - Retirar las fichas de ejemplo del `index.html` antes del lanzamiento.
 - Fotos: cuando se active R2 en la cuenta de Cloudflare, se puede migrar el almacenamiento de KV a R2 (más capacidad gratuita: 10 GB vs 1 GB).
+- Velocidad: las fotos se entregan reducidas con Cloudflare Images → Transformations (/cdn-cgi/image/). Debe estar activado para la zona centrocamionero.com.co; si se desactiva, las fotos se cargan en tamaño original (más lento, pero no se rompen).
