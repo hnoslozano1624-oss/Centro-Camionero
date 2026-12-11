@@ -22,6 +22,13 @@
 // 5. SEO: título y descripción de cada página según /lib/seo.js (también para cada modelo FAW), datos de la empresa
 //    para Google en el inicio (negocio local), preguntas frecuentes de cada página en formato FAQPage y noindex
 //    para la plantilla vacía /faw/modelo/.
+//
+// 6. Velocidad (PageSpeed):
+//    - Las fuentes de Google se cargan sin bloquear la página (se muestra el texto con la fuente del sistema mientras llegan).
+//    - Se avisa al navegador desde el inicio qué hojas de estilo y scripts va a necesitar (los que /js/site.js y /js/dylia.js
+//      agregan después), para que no se descarguen en cadena.
+//    - Caché: imágenes y archivos de /assets/ se guardan un día en el navegador; estilos y scripts, una hora. En ambos casos el
+//      navegador sigue usando la copia guardada mientras revisa en segundo plano si hay una nueva (stale-while-revalidate).
 import { SEO, seoModeloFaw, NEGOCIO } from "../lib/seo.js";
 
 const BASE = "https://www.centrocamionero.com.co";
@@ -82,6 +89,15 @@ async function modeloFaw(context, slug) {
     return ((await r.json()).modelos || []).find((m) => m.slug === slug) || false;
   } catch (e) { return null; }
 }
+// Archivos que /js/site.js y /js/dylia.js agregan después: se anuncian en el <head> para descargarlos en paralelo.
+const PRECARGA_CC = ["/css/pie.css", "/css/menu.css"];
+const PRECARGA_JS = ["/js/dylia.js", "/js/favicon.js", "/js/aliados.js", "/js/cookies.js", "/js/menu-cerrar.js", "/js/compramos.js"];
+// Tiempo de caché en el navegador para archivos estáticos (no aplica a páginas HTML ni a /api/).
+function cacheEstatico(ruta) {
+  if (/^\/assets\//.test(ruta) || /\.(png|jpe?g|webp|avif|svg|ico|gif|woff2?)$/i.test(ruta)) return "public, max-age=86400, stale-while-revalidate=604800";
+  if (/\.(css|js)$/i.test(ruta) && !/^\/(sw\.js)$/.test(ruta)) return "public, max-age=3600, stale-while-revalidate=86400";
+  return null;
+}
 const jsonLd = (obj) => '<script type="application/ld+json">' + JSON.stringify(obj).replace(/</g, "\\u003c") + "</script>";
 const textoPlano = (s) => String(s).replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 
@@ -103,6 +119,10 @@ export async function onRequest(context) {
 
   const res = await context.next();
   const tipo = res.headers.get("content-type") || "";
+  if (metodo === "GET" && res.status === 200 && !interno && !tipo.includes("text/html")) {
+    const cc = cacheEstatico(url.pathname);
+    if (cc) { const r = new Response(res.body, res); r.headers.set("Cache-Control", cc); return r; }
+  }
   if (metodo !== "GET" || res.status !== 200 || !tipo.includes("text/html") || interno) return res;
 
   const faw = /^\/faw(\/|$)/.test(url.pathname);
@@ -145,12 +165,19 @@ export async function onRequest(context) {
         });
       },
     })
+    // Fuentes de Google sin bloquear la página
+    .on('link[rel="stylesheet"][href*="fonts.googleapis.com"]', {
+      element(e) { e.setAttribute("media", "print"); e.setAttribute("onload", "this.media='all'"); tiene.fuentes = true; },
+    })
     .on('link[rel="canonical"]', { element() { tiene.canonical = true; } })
     .on('link[rel~="icon"]', { element() { tiene.icono = true; } })
     .on("head", {
       element(e) {
         e.onEndTag((fin) => {
           const t = titulo.trim(), m = [];
+          if (tiene.fuentes) m.push('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
+          if (!faw) PRECARGA_CC.forEach((h) => m.push(`<link rel="preload" as="style" href="${h}">`));
+          PRECARGA_JS.forEach((h) => m.push(`<link rel="preload" as="script" href="${h}">`));
           if (!tiene.canonical) m.push(`<link rel="canonical" href="${esc(canonica)}">`);
           if (plantillaVacia) m.push('<meta name="robots" content="noindex">');
           if (url.pathname === "/") m.push(jsonLd(NEGOCIO));
