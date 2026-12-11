@@ -7,6 +7,13 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var SVG = '<svg viewBox="0 0 200 120" fill="none"><path d="M10 95H160V55H120L100 35H55L40 55H30V95" stroke="#fff" stroke-width="3"/><circle cx="60" cy="98" r="13" stroke="var(--red)" stroke-width="3"/><circle cx="140" cy="98" r="13" stroke="var(--red)" stroke-width="3"/></svg>';
   var CACHE = {};
+  // Fotos livianas: Cloudflare entrega cada foto al ancho en que se muestra y en formato moderno (WebP/AVIF)
+  // con /cdn-cgi/image/. Si esa función no está activa, la foto se carga normal (onerror).
+  function foto(src, w) {
+    src = String(src || "");
+    if (!/^\/(api\/fotos|assets)\//.test(src)) return 'src="' + esc(src) + '"';
+    return 'src="/cdn-cgi/image/width=' + w + ',quality=75,fit=scale-down,format=auto' + esc(src) + '" onerror="this.onerror=null;this.src=\'' + esc(src) + '\'"';
+  }
 
   var css = document.createElement("style");
   css.textContent =
@@ -63,7 +70,7 @@
     var nombre = v.marca + " " + v.linea;
     var sp = specs(v).slice(0, 5).map(function (s) { return "<span>" + esc(s[0]) + " <b>" + esc(s[1]) + "</b></span>"; }).join("");
     return '<article class="card-camion" data-id="' + v.id + '" tabindex="0" role="button" aria-label="Ver detalle de ' + esc(nombre) + '">' +
-      '<div class="thumb' + (v.fotos[0] ? " con-foto" : "") + '">' + (v.fotos[0] ? '<img src="' + esc(v.fotos[0]) + '" alt="' + esc(nombre + (v.modelo_anio ? " " + v.modelo_anio : "")) + '" loading="lazy">' : SVG) +
+      '<div class="thumb' + (v.fotos[0] ? " con-foto" : "") + '">' + (v.fotos[0] ? '<img ' + foto(v.fotos[0], 480) + ' alt="' + esc(nombre + (v.modelo_anio ? " " + v.modelo_anio : "")) + '" loading="lazy" decoding="async">' : SVG) +
       (v.estado === "reservado" ? '<span class="estado-pill">Reservado</span>' : "") +
       (v.fotos.length > 1 ? '<span class="nfotos">' + v.fotos.length + " fotos</span>" : "") + "</div>" +
       '<div class="body"><div class="name-row"><h3>' + (v.tipo === "usado" ? '<a class="ficha-link" href="' + urlFicha(v) + '">' + esc(nombre + (v.modelo_anio ? " " + v.modelo_anio : "")) + "</a>" : esc(nombre)) + '</h3><span class="price' + (v.precio ? "" : " muted") + '">' + precio(v) + "</span></div>" +
@@ -80,7 +87,7 @@
     var fotos = v.fotos;
     dlg.innerHTML = '<button class="cerrar" aria-label="Cerrar">×</button><div class="wrap"><div class="gal"><div class="big' + (fotos[0] ? " con-foto" : "") + '">' +
       (fotos[0] ? '<img src="' + esc(fotos[0]) + '" alt="">' : SVG) + "</div>" +
-      (fotos.length > 1 ? '<div class="mins">' + fotos.map(function (f, i) { return '<button data-i="' + i + '" aria-current="' + (i === 0) + '"><img src="' + esc(f) + '" alt="Foto ' + (i + 1) + '" loading="lazy"></button>'; }).join("") + "</div>" : "") +
+      (fotos.length > 1 ? '<div class="mins">' + fotos.map(function (f, i) { return '<button data-i="' + i + '" aria-current="' + (i === 0) + '"><img ' + foto(f, 160) + ' alt="Foto ' + (i + 1) + '" loading="lazy"></button>'; }).join("") + "</div>" : "") +
       '</div><div class="txt"><p class="eyebrow">' + (v.tipo === "nuevo" ? "Camión nuevo" : "Camión usado") + (v.estado === "reservado" ? " · Reservado" : "") + "</p>" +
       "<h3>" + esc(v.marca + " " + v.linea) + '</h3><span class="pr">' + precio(v) + "</span>" +
       '<div class="specs">' + specs(v).map(function (s) { return "<span>" + esc(s[0]) + " <b>" + esc(s[1]) + "</b></span>"; }).join("") + "</div>" +

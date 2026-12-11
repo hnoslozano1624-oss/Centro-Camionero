@@ -3,6 +3,8 @@
 // propios para compartir por WhatsApp y para buscadores. Un camión vendido u oculto ya no existe aquí (404).
 import { BASE_SITIO, leerUsados, limpiarBase, slugUsado, urlUsado } from "../../lib/inventario.js";
 
+// Foto al ancho en que se muestra, en WebP/AVIF, con /cdn-cgi/image/ de Cloudflare; si no está activo, carga la original.
+const foto = (src, w) => /^\/(api\/fotos|assets)\//.test(String(src)) ? `src="/cdn-cgi/image/width=${w},quality=75,fit=scale-down,format=auto${esc(src)}" onerror="this.onerror=null;this.src='${esc(src)}'"` : `src="${esc(src)}"`;
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const miles = (n) => String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
@@ -108,8 +110,8 @@ export async function onRequestGet({ params, env, request }) {
     seller: { "@type": "AutoDealer", name: "Centro Camionero", address: { "@type": "PostalAddress", streetAddress: "Calle 13 #62-34", addressLocality: "Bogotá", addressCountry: "CO" } },
   });
 
-  const galeria = `<div class="gal"><div class="big" id="fcBig">${foto0 ? `<img src="${esc(v.fotos[0])}" alt="${esc(nombre + (v.modelo_anio ? " " + v.modelo_anio : ""))}">` : SVG}</div>` +
-    (v.fotos.length > 1 ? `<div class="mins">${v.fotos.map((f, i) => `<button type="button" data-src="${esc(f)}" aria-current="${i === 0}" aria-label="Foto ${i + 1}"><img src="${esc(f)}" alt="" loading="lazy"></button>`).join("")}</div>` : "") + "</div>";
+  const galeria = `<div class="gal"><div class="big" id="fcBig">${foto0 ? `<img ${foto(v.fotos[0], 1200)} alt="${esc(nombre + (v.modelo_anio ? " " + v.modelo_anio : ""))}" fetchpriority="high">` : SVG}</div>` +
+    (v.fotos.length > 1 ? `<div class="mins">${v.fotos.map((f, i) => `<button type="button" data-src="${esc(f)}" aria-current="${i === 0}" aria-label="Foto ${i + 1}"><img ${foto(f, 160)} alt="" loading="lazy"></button>`).join("")}</div>` : "") + "</div>";
 
   const cuerpo = `<main id="top">
   <section class="page-hero"><div class="container">
